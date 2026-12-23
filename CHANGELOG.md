@@ -1,6 +1,13 @@
 # Changelog
 
 
+## [0.3.8] - 2026-12-23
+
+### Changed
+- Updated Valkey from 9.1.3 to 9.2.2 (from Chainguard latest image)
+- Updated redis-exporter from v1.97.0 to v1.100.0
+
+
 ## [0.3.7] - 2026-11-10
 
 ### Changed

@@ -496,7 +496,7 @@ metrics:
   image:
     registry: docker.io
     repository: oliver006/redis_exporter
-    tag: "v1.97.0"
+    tag: "v1.100.0"
     pullPolicy: IfNotPresent
 
   containerSecurityContext:
