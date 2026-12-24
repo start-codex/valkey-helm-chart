@@ -265,8 +265,7 @@ jobs:
             ${{ steps.compare-exporter.outputs.exporter_needs_update == 'true' && '- Redis-exporter version from GitHub API (oliver006/redis_exporter latest release)' || '' }}
 
             ### Auto-merge
-            This PR auto-merges once Lint/Test/Package pass (branch protection on `main`),
-            so the pinned digest actually reaches deployments instead of sitting unmerged.
+            ${{ steps.compare-valkey.outputs.valkey_needs_update == 'true' && steps.compare-exporter.outputs.exporter_needs_update != 'true' && 'This PR auto-merges once Lint/Test/Package pass (branch protection on `main`), so the pinned digest (read from the current registry manifest, not cryptographically signature-verified) actually reaches deployments instead of sitting unmerged.' || 'This PR needs a manual merge: it touches redis-exporter, whose version comes from a GitHub release tag with no signature/digest check, so it is not auto-merged.' }}
 
             ---
             🔄 This check runs Mondays and Fridays at 9:00 AM UTC
@@ -276,7 +275,14 @@ jobs:
             dependencies
 
       - name: Enable auto-merge
-        if: steps.compare.outputs.needs_update == 'true'
+        # Only for a Valkey-only bump: its digest is pinned from the
+        # registry's current manifest (see get-version step above) -- not
+        # cryptographically signature-verified (e.g. via cosign), but
+        # stronger than the floating tag this replaces. redis-exporter's
+        # version comes from a GitHub API tag_name with no signature/digest
+        # check at all, so a bump that touches it (alone or together with
+        # Valkey) keeps requiring a human merge.
+        if: steps.compare-valkey.outputs.valkey_needs_update == 'true' && steps.compare-exporter.outputs.exporter_needs_update != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
