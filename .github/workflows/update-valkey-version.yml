@@ -265,7 +265,7 @@ jobs:
             ${{ steps.compare-exporter.outputs.exporter_needs_update == 'true' && '- Redis-exporter version from GitHub API (oliver006/redis_exporter latest release)' || '' }}
 
             ### Auto-merge
-            ${{ steps.compare-valkey.outputs.valkey_needs_update == 'true' && steps.compare-exporter.outputs.exporter_needs_update != 'true' && 'This PR auto-merges once Lint/Test/Package pass (branch protection on `main`), so the pinned digest (read from the registry's current manifest, not cryptographically signature-verified) actually reaches deployments instead of sitting unmerged.' || 'This PR needs a manual merge: it touches redis-exporter, whose version comes from a GitHub release tag with no signature/digest check, so it is not auto-merged.' }}
+            ${{ steps.compare-valkey.outputs.valkey_needs_update == 'true' && steps.compare-exporter.outputs.exporter_needs_update != 'true' && 'This PR auto-merges once Lint/Test/Package pass (branch protection on `main`), so the pinned digest (read from the registry''s current manifest, not cryptographically signature-verified) actually reaches deployments instead of sitting unmerged.' || 'This PR needs a manual merge: it touches redis-exporter, whose version comes from a GitHub release tag with no signature/digest check, so it is not auto-merged.' }}
 
             ---
             🔄 This check runs Mondays and Fridays at 9:00 AM UTC
