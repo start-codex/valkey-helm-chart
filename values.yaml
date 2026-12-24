@@ -14,19 +14,25 @@ clusterDomain: cluster.local
 # Valkey image configuration
 # Using Chainguard images for zero CVE security
 #
-# Why 'latest' tag?
-# - Chainguard free tier only provides 'latest' tag
-# - Ensures automatic security updates and zero known CVEs
-# - appVersion in Chart.yaml tracks the actual version (auto-updated weekly)
+# Why 'latest' tag + digest?
+# - Chainguard free tier only provides 'latest' tag, no versioned tags
+# - digest pins the exact image .github/workflows/update-valkey-version.yml resolved,
+#   so a node that already cached an older "latest" layer is forced to pull the real
+#   current one instead of silently reusing stale bits (tag alone + pullPolicy
+#   IfNotPresent does not guarantee that). Chart.yaml's appVersion mirrors the same
+#   resolution for humans to read.
+# - Leave digest empty to fall back to the floating tag (e.g. a values override)
 #
 # For production with version pinning, override with:
 #   image:
 #     repository: valkey/valkey  # Official Valkey registry
 #     tag: "9.0.0"               # Specific version
+#     digest: ""
 image:
   registry: cgr.dev
   repository: chainguard/valkey
   tag: "latest"  # Auto-updated by Chainguard, version tracked in Chart.yaml appVersion
+  digest: "sha256:e063e23b569f1faa248ddc53ce735cce0081ea13e3dacd146925d241ae92aad8"  # manifest-list digest (amd64+arm64), resolved by update-valkey-version.yml
   pullPolicy: IfNotPresent
 
 # Common configuration

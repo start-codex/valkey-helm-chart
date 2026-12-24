@@ -74,7 +74,11 @@ Get the Valkey image
 {{- if .Values.global.imageRegistry }}
     {{- $registryName = .Values.global.imageRegistry -}}
 {{- end -}}
+{{- if .Values.image.digest -}}
+{{- printf "%s/%s:%s@%s" $registryName $repositoryName $tag .Values.image.digest -}}
+{{- else -}}
 {{- printf "%s/%s:%s" $registryName $repositoryName $tag -}}
+{{- end -}}
 {{- end }}
 
 {{/*

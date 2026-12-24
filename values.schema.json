@@ -54,6 +54,11 @@
           "description": "Image tag",
           "default": "9.0.0"
         },
+        "digest": {
+          "type": "string",
+          "description": "Image digest (sha256:...), pins the exact image alongside tag. Empty falls back to the floating tag.",
+          "default": ""
+        },
         "pullPolicy": {
           "type": "string",
           "description": "Image pull policy",

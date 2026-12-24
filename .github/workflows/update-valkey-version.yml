@@ -2,8 +2,8 @@ name: Update Valkey Version
 
 on:
   schedule:
-    # Runs every Monday at 9:00 AM UTC
-    - cron: '0 9 * * 1'
+    # Runs every Monday and Friday at 9:00 AM UTC
+    - cron: '0 9 * * 1,5'
   workflow_dispatch: # Allows manual trigger
 
 permissions:
@@ -19,7 +19,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Get Valkey version from Chainguard image
+      - name: Get Valkey version and digest from Chainguard image
         id: get-version
         run: |
           # Pull the latest Chainguard Valkey image
@@ -34,28 +34,48 @@ jobs:
             exit 1
           fi
 
-          echo "detected_version=$VERSION" >> $GITHUB_OUTPUT
-          echo "Detected Valkey version: $VERSION"
+          # Manifest-list digest (covers every published platform, not just the
+          # runner's own arch), so values.yaml's pinned digest resolves correctly
+          # on any node architecture, not only the one this job happens to run on.
+          DIGEST=$(docker buildx imagetools inspect cgr.dev/chainguard/valkey:latest | sed -n 's/^Digest: *//p')
 
-      - name: Get current appVersion from Chart.yaml
+          if [ -z "$DIGEST" ]; then
+            echo "Failed to detect Valkey image digest"
+            exit 1
+          fi
+
+          echo "detected_version=$VERSION" >> $GITHUB_OUTPUT
+          echo "detected_digest=$DIGEST" >> $GITHUB_OUTPUT
+          echo "Detected Valkey version: $VERSION"
+          echo "Detected Valkey digest: $DIGEST"
+
+      - name: Get current appVersion and digest from the chart
         id: current-version
         run: |
           CURRENT=$(grep '^appVersion:' Chart.yaml | awk '{print $2}' | tr -d '"')
+          CURRENT_DIGEST=$(awk '/^image:/{found=1; next} found && /^[a-z]/{exit} found && /^ +digest:/{gsub(/"/, "", $2); print $2; exit}' values.yaml)
           echo "current_version=$CURRENT" >> $GITHUB_OUTPUT
+          echo "current_digest=$CURRENT_DIGEST" >> $GITHUB_OUTPUT
           echo "Current appVersion: $CURRENT"
+          echo "Current digest: $CURRENT_DIGEST"
 
       - name: Compare Valkey versions
         id: compare-valkey
         run: |
           DETECTED="${{ steps.get-version.outputs.detected_version }}"
           CURRENT="${{ steps.current-version.outputs.current_version }}"
+          DETECTED_DIGEST="${{ steps.get-version.outputs.detected_digest }}"
+          CURRENT_DIGEST="${{ steps.current-version.outputs.current_digest }}"
 
-          if [ "$DETECTED" != "$CURRENT" ]; then
+          # Compare by digest, not just the version string: Chainguard rebuilds
+          # "latest" for CVE patches without bumping Valkey's own version, and
+          # those rebuilds are exactly the updates this workflow exists to pick up.
+          if [ "$DETECTED_DIGEST" != "$CURRENT_DIGEST" ]; then
             echo "valkey_needs_update=true" >> $GITHUB_OUTPUT
-            echo "Valkey version mismatch: $CURRENT -> $DETECTED"
+            echo "Valkey image changed: $CURRENT ($CURRENT_DIGEST) -> $DETECTED ($DETECTED_DIGEST)"
           else
             echo "valkey_needs_update=false" >> $GITHUB_OUTPUT
-            echo "Valkey version is up to date: $CURRENT"
+            echo "Valkey image is up to date: $CURRENT ($CURRENT_DIGEST)"
           fi
 
       - name: Get latest redis-exporter version from GitHub
@@ -128,15 +148,20 @@ jobs:
 
           echo "Updated redis-exporter to $NEW_EXPORTER_VERSION"
 
-      - name: Update Valkey version in Chart.yaml
+      - name: Update Valkey version and digest
         if: steps.compare-valkey.outputs.valkey_needs_update == 'true'
         run: |
           NEW_VERSION="${{ steps.get-version.outputs.detected_version }}"
+          NEW_DIGEST="${{ steps.get-version.outputs.detected_digest }}"
 
           # Update appVersion in Chart.yaml
           sed -i "s/^appVersion: .*/appVersion: \"$NEW_VERSION\"/" Chart.yaml
 
-          echo "Updated Valkey appVersion to $NEW_VERSION"
+          # Update the pinned digest in values.yaml (main image block only,
+          # bounded by the image: ... pullPolicy: range)
+          sed -i "/^image:/,/pullPolicy:/ s|digest: .*|digest: \"$NEW_DIGEST\"  # linux/amd64+arm64, resolved by update-valkey-version.yml|" values.yaml
+
+          echo "Updated Valkey appVersion to $NEW_VERSION, digest to $NEW_DIGEST"
 
       - name: Bump chart version
         if: steps.compare.outputs.needs_update == 'true'
@@ -210,6 +235,7 @@ jobs:
 
       - name: Create Pull Request
         if: steps.compare.outputs.needs_update == 'true'
+        id: create-pr
         uses: peter-evans/create-pull-request@v8
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
@@ -230,25 +256,31 @@ jobs:
             This PR was automatically created by the version checker workflow.
 
             ### Changes
-            ${{ steps.compare-valkey.outputs.valkey_needs_update == 'true' && format('- **Valkey**: `{0}` → `{1}` (from Chainguard latest)', steps.current-version.outputs.current_version, steps.get-version.outputs.detected_version) || '' }}
+            ${{ steps.compare-valkey.outputs.valkey_needs_update == 'true' && format('- **Valkey**: `{0}` → `{1}`, digest pinned to `{2}` (from Chainguard latest)', steps.current-version.outputs.current_version, steps.get-version.outputs.detected_version, steps.get-version.outputs.detected_digest) || '' }}
             ${{ steps.compare-exporter.outputs.exporter_needs_update == 'true' && format('- **Redis-exporter**: `{0}` → `{1}` (from GitHub releases)', steps.current-exporter-version.outputs.current_exporter_version, steps.get-exporter-version.outputs.detected_exporter_version) || '' }}
             - **Chart version**: Bumped patch version
 
             ### Verification
-            ${{ steps.compare-valkey.outputs.valkey_needs_update == 'true' && '- Valkey version detected from `cgr.dev/chainguard/valkey:latest`' || '' }}
+            ${{ steps.compare-valkey.outputs.valkey_needs_update == 'true' && '- Valkey version and manifest-list digest detected from `cgr.dev/chainguard/valkey:latest`' || '' }}
             ${{ steps.compare-exporter.outputs.exporter_needs_update == 'true' && '- Redis-exporter version from GitHub API (oliver006/redis_exporter latest release)' || '' }}
 
-            ### Next Steps
-            - Review the changes
-            - Merge to trigger a new chart release
-            - The release workflow will automatically publish to GitHub Pages
+            ### Auto-merge
+            This PR auto-merges once Lint/Test/Package pass (branch protection on `main`),
+            so the pinned digest actually reaches deployments instead of sitting unmerged.
 
             ---
-            🔄 This check runs weekly on Mondays at 9:00 AM UTC
+            🔄 This check runs Mondays and Fridays at 9:00 AM UTC
           labels: |
             automated
             version-update
             dependencies
+
+      - name: Enable auto-merge
+        if: steps.compare.outputs.needs_update == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr merge --auto --squash "${{ steps.create-pr.outputs.pull-request-number }}"
 
       - name: Summary
         run: |
