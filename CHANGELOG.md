@@ -1,6 +1,12 @@
 # Changelog
 
 
+## [0.3.10] - 2026-12-25
+
+### Changed
+- Updated Valkey from 9.2.2 to 9.2.2 (from Chainguard latest image)
+
+
 ## [0.3.8] - 2026-12-23
 
 ### Changed
