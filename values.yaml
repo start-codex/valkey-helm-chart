@@ -32,7 +32,7 @@ image:
   registry: cgr.dev
   repository: chainguard/valkey
   tag: "latest"  # Auto-updated by Chainguard, version tracked in Chart.yaml appVersion
-  digest: "sha256:e063e23b569f1faa248ddc53ce735cce0081ea13e3dacd146925d241ae92aad8"  # manifest-list digest (amd64+arm64), resolved by update-valkey-version.yml
+  digest: "sha256:4f870906a993c8dd30013fa511725d7e78777c68fe51274bcc776b76183bafcf"  # linux/amd64+arm64, resolved by update-valkey-version.yml
   pullPolicy: IfNotPresent
 
 # Common configuration
