@@ -32,7 +32,7 @@ image:
   registry: cgr.dev
   repository: chainguard/valkey
   tag: "latest"  # Auto-updated by Chainguard, version tracked in Chart.yaml appVersion
-  digest: "sha256:8b7a4cb52e02b3267fb90e5044d492f7aac1323e1b3b8f8f3a6f7b91c5e00e04"  # linux/amd64+arm64, resolved by update-valkey-version.yml
+  digest: "sha256:2eee561417aa6b08635bdd101bc2a2bea9cee745aa6d18c862c46b64aae3bae9"  # linux/amd64+arm64, resolved by update-valkey-version.yml
   pullPolicy: IfNotPresent
 
 # Common configuration
@@ -502,7 +502,7 @@ metrics:
   image:
     registry: docker.io
     repository: oliver006/redis_exporter
-    tag: "v1.100.0"
+    tag: "v1.101.1"
     pullPolicy: IfNotPresent
 
   containerSecurityContext:
