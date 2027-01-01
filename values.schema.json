@@ -536,7 +536,7 @@
             },
             "tag": {
               "type": "string",
-              "default": "v1.100.0"
+              "default": "v1.101.1"
             },
             "pullPolicy": {
               "type": "string",
